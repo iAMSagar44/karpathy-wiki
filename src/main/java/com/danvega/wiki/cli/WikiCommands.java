@@ -7,16 +7,16 @@ import com.danvega.wiki.lint.LintReport;
 import com.danvega.wiki.lint.WikiLinterAgent;
 import com.danvega.wiki.log.OperationLog;
 import com.danvega.wiki.research.ResearchAgent;
-import org.springframework.shell.standard.ShellComponent;
-import org.springframework.shell.standard.ShellMethod;
-import org.springframework.shell.standard.ShellOption;
+import org.springframework.shell.core.command.annotation.Command;
+import org.springframework.shell.core.command.annotation.Option;
+import org.springframework.stereotype.Component;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
-@ShellComponent
+@Component
 public class WikiCommands {
 
     private final IngestService ingestService;
@@ -26,12 +26,9 @@ public class WikiCommands {
     private final WikiProperties props;
     private final OperationLog log;
 
-    public WikiCommands(IngestService ingestService,
-                        WikiCompilerAgent compiler,
-                        WikiLinterAgent linter,
-                        ResearchAgent research,
-                        WikiProperties props,
-                        OperationLog log) {
+    public WikiCommands(IngestService ingestService, WikiCompilerAgent compiler,
+            WikiLinterAgent linter, ResearchAgent research, WikiProperties props,
+            OperationLog log) {
         this.ingestService = ingestService;
         this.compiler = compiler;
         this.linter = linter;
@@ -40,13 +37,21 @@ public class WikiCommands {
         this.log = log;
     }
 
-    @ShellMethod(key = "ingest", value = "Fetch a URL, convert to Markdown, save to raw/ (auto-compiles if enabled).")
-    public String ingest(
-            @ShellOption(value = {"--url"}, help = "Source URL to ingest") String url,
-            @ShellOption(value = {"--title"}, help = "Optional title", defaultValue = ShellOption.NULL) String title,
-            @ShellOption(value = {"--tags"}, help = "Comma-separated tags", defaultValue = ShellOption.NULL) String tags
-    ) throws Exception {
-        List<String> tagList = tags == null ? List.of() : Arrays.stream(tags.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+    @Command(name = "ingest",
+            description = "Fetch a URL, convert to Markdown, save to raw/ (auto-compiles if enabled).",
+            help = """
+                    A command to fetch a URL, convert it to Markdown, and save it to the raw/ directory.
+                    Example usage: ingest --url "https://example.com" --title "Example Page" --tags "example, test"
+                    """)
+    public String ingest(@Option(longName = "url", description = "Source URL to ingest") String url,
+            @Option(longName = "title", description = "Optional title",
+                    required = false) String title,
+            @Option(longName = "tags", description = "Comma-separated tags",
+                    required = false) String tags)
+            throws Exception {
+        List<String> tagList = tags == null ? List.of()
+                : Arrays.stream(tags.split(",")).map(String::trim).filter(s -> !s.isEmpty())
+                        .toList();
         Path saved = ingestService.ingestUrl(url, title, tagList);
         log.append("ingest", "saved " + saved.getFileName() + " from " + url);
         StringBuilder out = new StringBuilder("Saved: ").append(saved);
@@ -58,21 +63,25 @@ public class WikiCommands {
         return out.toString();
     }
 
-    @ShellMethod(key = "compile", value = "Compile raw/ files into structured wiki content.")
+    @Command(name = "compile", description = "Compile raw/ files into structured wiki content.")
     public String compile() {
         String result = compiler.compile();
         log.append("compile", result);
         return result;
     }
 
-    @ShellMethod(key = "lint", value = "Lint the wiki for orphans, broken links, gaps, and contradictions.")
+    @Command(name = "lint",
+            description = "Lint the wiki for orphans, broken links, gaps, and contradictions.")
     public String lint() {
         LintReport report = linter.lint();
-        // LintReport fields come from LLM-deserialized JSON; any list may be null if the model omits it.
+        // LintReport fields come from LLM-deserialized JSON; any list may be null if the model
+        // omits it.
         List<String> orphans = report.orphans() == null ? List.of() : report.orphans();
-        List<LintReport.BrokenLink> brokenLinks = report.brokenLinks() == null ? List.of() : report.brokenLinks();
+        List<LintReport.BrokenLink> brokenLinks =
+                report.brokenLinks() == null ? List.of() : report.brokenLinks();
         List<String> gaps = report.gaps() == null ? List.of() : report.gaps();
-        List<String> contradictions = report.contradictions() == null ? List.of() : report.contradictions();
+        List<String> contradictions =
+                report.contradictions() == null ? List.of() : report.contradictions();
 
         log.append("lint", "%d orphans, %d broken, %d gaps, %d contradictions"
                 .formatted(orphans.size(), brokenLinks.size(), gaps.size(), contradictions.size()));
@@ -88,8 +97,13 @@ public class WikiCommands {
         return sb.toString();
     }
 
-    @ShellMethod(key = "query", value = "Ask a natural-language question against the wiki.")
-    public String query(@ShellOption(value = {"--question"}, help = "Question to ask") String question) {
+    @Command(name = "query", description = "Ask a natural-language question against the wiki.",
+            help = """
+                    A command to ask a natural-language question against the wiki.
+                    Example usage: query --question "What are the main topics covered in the wiki, and which pages link to them?"
+                    """)
+    public String query(@Option(longName = "question", description = "Question to ask",
+            required = true) String question) {
         ResearchAgent.QueryResult result = research.query(question);
         log.append("query", question + " → " + result.sources().size() + " sources");
         StringBuilder sb = new StringBuilder(result.answer()).append("\n\nSources:\n");
@@ -97,7 +111,7 @@ public class WikiCommands {
         return sb.toString();
     }
 
-    @ShellMethod(key = "status", value = "Show wiki/raw file counts and configured paths.")
+    @Command(name = "status", description = "Show wiki/raw file counts and configured paths.")
     public String status() throws Exception {
         long raw = count(props.paths().raw());
         long wiki = count(props.paths().wiki());
@@ -106,12 +120,14 @@ public class WikiCommands {
                 wiki files: %d  (%s)
                 skills dir: %s
                 memory dir: %s
-                """.formatted(raw, props.paths().raw(), wiki, props.paths().wiki(), props.paths().skills(), props.paths().memory());
+                """.formatted(raw, props.paths().raw(), wiki, props.paths().wiki(),
+                props.paths().skills(), props.paths().memory());
     }
 
     private long count(String dir) throws Exception {
         Path p = Path.of(dir);
-        if (!Files.exists(p)) return 0;
+        if (!Files.exists(p))
+            return 0;
         try (var s = Files.walk(p)) {
             return s.filter(Files::isRegularFile).count();
         }

@@ -8,7 +8,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,8 +16,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Deterministic structural scan over wiki/. Produces ground-truth
- * orphan/broken-link/gap data so the LLM linter doesn't have to guess.
+ * Deterministic structural scan over wiki/. Produces ground-truth orphan/broken-link/gap data so
+ * the LLM linter doesn't have to guess.
  */
 @Component
 public class WikiScanner {
@@ -46,14 +45,12 @@ public class WikiScanner {
         Map<String, Path> pagesBySlug = new HashMap<>();
         List<Path> allPages = new ArrayList<>();
         try (Stream<Path> walk = Files.walk(wikiRoot)) {
-            walk.filter(Files::isRegularFile)
-                .filter(p -> p.toString().endsWith(".md"))
-                .filter(p -> !SPECIAL_FILES.contains(p.getFileName().toString()))
-                .forEach(p -> {
-                    String slug = stripExt(p.getFileName().toString());
-                    pagesBySlug.put(slug, p);
-                    allPages.add(p);
-                });
+            walk.filter(Files::isRegularFile).filter(p -> p.toString().endsWith(".md"))
+                    .filter(p -> !SPECIAL_FILES.contains(p.getFileName().toString())).forEach(p -> {
+                        String slug = stripExt(p.getFileName().toString());
+                        pagesBySlug.put(slug, p);
+                        allPages.add(p);
+                    });
         }
 
         // 2. Walk every page collecting outbound links + inbound counts + body sizes.
@@ -83,10 +80,11 @@ public class WikiScanner {
         }
 
         // 3. Orphans = pages with zero inbound links (excluding articles, which
-        //    are entry points and don't need inbound refs).
+        // are entry points and don't need inbound refs).
         List<String> orphans = new ArrayList<>();
         for (Path page : allPages) {
-            if (page.toString().contains("/articles/")) continue;
+            if (page.toString().contains("/articles/"))
+                continue;
             if (inboundCount.get(page) == 0) {
                 orphans.add(rel(page));
             }
@@ -105,17 +103,16 @@ public class WikiScanner {
     }
 
     private static String stripFrontMatter(String content) {
-        if (!content.startsWith("---")) return content;
+        if (!content.startsWith("---"))
+            return content;
         int end = content.indexOf("\n---", 3);
-        if (end < 0) return content;
+        if (end < 0)
+            return content;
         return content.substring(end + 4);
     }
 
-    public record ScanResult(
-            List<String> orphans,
-            List<LintReport.BrokenLink> brokenLinks,
-            List<String> gaps
-    ) {
+    public record ScanResult(List<String> orphans, List<LintReport.BrokenLink> brokenLinks,
+            List<String> gaps) {
         public boolean isClean() {
             return orphans.isEmpty() && brokenLinks.isEmpty() && gaps.isEmpty();
         }

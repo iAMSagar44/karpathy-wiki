@@ -11,9 +11,10 @@ class WikiCompilerAgentTest {
 
     @Test
     void buildUserMessage_singleFile() {
-        String msg = WikiCompilerAgent.buildUserMessage(List.of(Path.of("raw/foo.md")));
+        Path path = Path.of("raw/foo.md");
+        String msg = WikiCompilerAgent.buildUserMessage(List.of(path));
 
-        assertThat(msg).contains("- raw/foo.md");
+        assertThat(msg).contains(path.toAbsolutePath().toString());
         assertThat(msg).contains("new or have changed");
     }
 
@@ -24,19 +25,19 @@ class WikiCompilerAgentTest {
                 Path.of("raw/b.md"),
                 Path.of("raw/c.md")));
 
-        int a = msg.indexOf("- raw/a.md");
-        int b = msg.indexOf("- raw/b.md");
-        int c = msg.indexOf("- raw/c.md");
+        int a = msg.indexOf("a.md");
+        int b = msg.indexOf("b.md");
+        int c = msg.indexOf("c.md");
         assertThat(a).isPositive();
         assertThat(a).isLessThan(b);
         assertThat(b).isLessThan(c);
     }
 
     @Test
-    void buildUserMessage_stripsParentDirs() {
-        String msg = WikiCompilerAgent.buildUserMessage(List.of(Path.of("raw/sub/foo.md")));
+    void buildUserMessage_includesFullAbsolutePath() {
+        Path path = Path.of("raw/sub/foo.md");
+        String msg = WikiCompilerAgent.buildUserMessage(List.of(path));
 
-        assertThat(msg).contains("- raw/foo.md");
-        assertThat(msg).doesNotContain("sub/foo.md");
+        assertThat(msg).contains(path.toAbsolutePath().toString());
     }
 }
